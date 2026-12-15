@@ -1,3 +1,4 @@
+==== ps4/Makefile ====
 TARGET := PsychEnginePS4
 CONTENT_ID := IV0000-PSYC00001_00-PSYCHENGINE00000
 TITLE_ID := PSYC00001
@@ -23,6 +24,7 @@ LD := ld.lld
 SRCDIR := src
 LIBDIR := lib
 OUTDIR := build
+SHADDIR := $(OUTDIR)/shadps4
 
 SOURCES := $(wildcard $(SRCDIR)/*.cpp)
 OBJECTS := $(patsubst $(SRCDIR)/%.cpp,$(OUTDIR)/%.o,$(SOURCES))
@@ -39,8 +41,11 @@ PKG := $(OUTDIR)/$(CONTENT_ID).pkg
 all:
 	$(MAKE) hx
 	$(MAKE) pkg
+	$(MAKE) shadps4
 
 pkg: $(PKG)
+
+shadps4: $(SHADDIR)/$(TARGET).elf $(SHADDIR)/eboot.bin
 
 HXCPP_SYS = "$$(haxelib libpath hxcpp)/src/hx/libs/std/Sys.cpp"
 
@@ -69,6 +74,14 @@ $(OUTDIR)/$(TARGET).elf: $(OBJECTS) $(STATICLIBS)
 $(OUTDIR)/eboot.bin: $(OUTDIR)/$(TARGET).elf
 	$(BIN)/create-fself -in=$< -out=$(OUTDIR)/$(TARGET).oelf --eboot $@ --paid 0x3800000000000011
 
+$(SHADDIR)/$(TARGET).elf: $(OUTDIR)/eboot.bin
+	mkdir -p $(SHADDIR)
+	cp $(OUTDIR)/$(TARGET).oelf $@
+
+$(SHADDIR)/eboot.bin: $(OUTDIR)/eboot.bin
+	mkdir -p $(SHADDIR)
+	cp $< $@
+
 $(OUTDIR)/sce_sys/param.sfo: | $(OUTDIR)
 	mkdir -p $(OUTDIR)/sce_sys
 	$(PKGTOOL) sfo_new $@
@@ -96,4 +109,4 @@ $(PKG): $(OUTDIR)/pkg.gp4
 clean:
 	rm -rf $(OUTDIR)
 
-.PHONY: all pkg hx clean
+.PHONY: all pkg hx shadps4 clean
