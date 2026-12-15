@@ -1,0 +1,34 @@
+<xml>
+<set name="HXCPP_M64" value="1" />
+<set name="OBJEXT" value=".o" />
+<compiler id="openorbis" exe="clang++">
+<flag value="--target=x86_64-pc-freebsd12-elf" />
+<flag value="-fPIC" />
+<flag value="-funwind-tables" />
+<flag value="-isysroot" />
+<flag value="${OO_PS4_TOOLCHAIN}" />
+<flag value="-isystem" />
+<flag value="${OO_PS4_TOOLCHAIN}/include" />
+<flag value="-isystem" />
+<flag value="${OO_PS4_TOOLCHAIN}/include/c++/v1" />
+<flag value="-std=c++17" />
+<flag value="-O2" />
+<flag value="-frtti" />
+<flag value="-fexceptions" />
+<flag value="-Wno-unknown-pragmas" />
+<flag value="-Wno-parentheses" />
+<flag value="-DHX_LINUX" />
+<flag value="-DHXCPP_M64" />
+<include name="${HXCPP}/toolchain/common-defines.xml" />
+<flag value="-c" />
+<objdir value="obj/ps4${OBJEXT}/" />
+<outflag value="-o" />
+<ext value=".o" />
+</compiler>
+<linker id="static_link" exe="ar">
+<flag value="-rcs" />
+<fromfile value="" />
+<ext value=".a" />
+<outflag value="" />
+</linker>
+</xml>

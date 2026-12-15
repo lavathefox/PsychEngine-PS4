@@ -1,0 +1,4 @@
+<xml>
+<include name="${this_dir}/openorbis-toolchain.xml" />
+<set name="toolchain" value="openorbis" />
+</xml>

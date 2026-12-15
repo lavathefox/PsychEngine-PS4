@@ -1,0 +1,6 @@
+-cp .
+-main Main
+-cpp ../build/hx
+-D static_link
+-D HXCPP_M64
+-D toolchain=openorbis
