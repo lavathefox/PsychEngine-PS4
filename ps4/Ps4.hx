@@ -17,6 +17,9 @@ int ps4_audio_play(const char *path, int loop);
 void ps4_audio_stop();
 int ps4_audio_position_ms();
 int ps4_image_load(const char *path);
+int ps4_image_width(int id);
+int ps4_image_height(int id);
+void ps4_rect_alpha(int x, int y, int w, int h, unsigned int rgb, int alpha);
 void ps4_image_free(int id);
 void ps4_image_draw(int id, int sx, int sy, int sw, int sh, double dx, double dy, double dw, double dh, int alpha, int flipX);
 }
@@ -53,6 +56,9 @@ class Ps4
 	public static function audioPositionMs():Int return untyped __cpp__("ps4_audio_position_ms()");
 
 	public static function imageLoad(path:String):Int return untyped __cpp__("ps4_image_load({0}.utf8_str())", path);
+	public static function imageWidth(id:Int):Int return untyped __cpp__("ps4_image_width({0})", id);
+	public static function imageHeight(id:Int):Int return untyped __cpp__("ps4_image_height({0})", id);
+	public static function rectAlpha(x:Int, y:Int, w:Int, h:Int, rgb:Int, alpha:Int):Void untyped __cpp__("ps4_rect_alpha({0}, {1}, {2}, {3}, {4}, {5})", x, y, w, h, rgb, alpha);
 	public static function imageFree(id:Int):Void untyped __cpp__("ps4_image_free({0})", id);
 	public static function imageDraw(id:Int, sx:Int, sy:Int, sw:Int, sh:Int, dx:Float, dy:Float, dw:Float, dh:Float, alpha:Int, flipX:Bool):Void untyped __cpp__("ps4_image_draw({0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8}, {9}, {10} ? 1 : 0)", id, sx, sy, sw, sh, dx, dy, dw, dh, alpha, flipX);
 
