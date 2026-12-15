@@ -32,7 +32,7 @@ STATICLIBS := $(wildcard $(LIBDIR)/*.a)
 LIBS := -lc -lkernel -lc++ -lSceVideoOut -lScePad -lSceUserService -lSceAudioOut
 
 COMMON := --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -isysroot $(TOOLCHAIN) -isystem $(TOOLCHAIN)/include
-CXXFLAGS := $(COMMON) -isystem $(TOOLCHAIN)/include/c++/v1 -std=c++17 -O2 -c
+CXXFLAGS := $(COMMON) -I. -isystem $(TOOLCHAIN)/include/c++/v1 -std=c++17 -O2 -c
 LDFLAGS := -m elf_x86_64 -pie --script $(TOOLCHAIN)/link.x --eh-frame-hdr -L$(TOOLCHAIN)/lib $(LIBS) $(TOOLCHAIN)/lib/crt1.o
 
 PKG := $(OUTDIR)/$(CONTENT_ID).pkg
@@ -44,7 +44,7 @@ all:
 
 pkg: $(PKG)
 
-shadps4: $(SHADDIR)/$(TARGET).elf $(SHADDIR)/eboot.bin
+shadps4: $(SHADDIR)/$(TARGET).elf $(SHADDIR)/eboot.bin $(SHADDIR)/sce_sys/param.sfo $(SHADDIR)/sce_sys/icon0.png
 
 HXCPP_SYS = "$$(haxelib libpath hxcpp)/src/hx/libs/std/Sys.cpp"
 
@@ -79,6 +79,14 @@ $(SHADDIR)/$(TARGET).elf: $(OUTDIR)/eboot.bin
 
 $(SHADDIR)/eboot.bin: $(OUTDIR)/eboot.bin
 	mkdir -p $(SHADDIR)
+	cp $< $@
+
+$(SHADDIR)/sce_sys/param.sfo: $(OUTDIR)/sce_sys/param.sfo
+	mkdir -p $(SHADDIR)/sce_sys
+	cp $< $@
+
+$(SHADDIR)/sce_sys/icon0.png: $(OUTDIR)/sce_sys/icon0.png
+	mkdir -p $(SHADDIR)/sce_sys
 	cp $< $@
 
 $(OUTDIR)/sce_sys/param.sfo: | $(OUTDIR)
