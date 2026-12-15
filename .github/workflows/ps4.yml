@@ -42,7 +42,14 @@ jobs:
       - name: Install OpenOrbis toolchain
         run: |
           mkdir -p "$RUNNER_TEMP/oo-dl" "$RUNNER_TEMP/oo"
-          gh release download --repo OpenOrbis/OpenOrbis-PS4-Toolchain --pattern '*inux*' --dir "$RUNNER_TEMP/oo-dl"
+          ASSETS=$(gh release view --repo OpenOrbis/OpenOrbis-PS4-Toolchain --json assets --jq '.assets[].name')
+          echo "$ASSETS"
+          ASSET=$(echo "$ASSETS" | grep -iE '\.(tar\.gz|tgz|zip)$' | grep -iE 'llvm-?12' | head -n 1 || true)
+          [ -z "$ASSET" ] && ASSET=$(echo "$ASSETS" | grep -iE '\.(tar\.gz|tgz|zip)$' | grep -iE 'linux' | head -n 1 || true)
+          [ -z "$ASSET" ] && ASSET=$(echo "$ASSETS" | grep -iE '\.(tar\.gz|tgz|zip)$' | grep -ivE 'win|mac|osx|darwin|sample' | head -n 1 || true)
+          [ -z "$ASSET" ] && ASSET=$(echo "$ASSETS" | grep -iE '\.(tar\.gz|tgz|zip)$' | head -n 1 || true)
+          test -n "$ASSET"
+          gh release download --repo OpenOrbis/OpenOrbis-PS4-Toolchain --pattern "$ASSET" --dir "$RUNNER_TEMP/oo-dl"
           cd "$RUNNER_TEMP/oo-dl"
           for f in *; do
             case "$f" in
