@@ -1,6 +1,7 @@
 -cp .
 -main Main
--cpp ../build/hx
+-cpp build/hx
 -D static_link
 -D HXCPP_M64
 -D toolchain=openorbis
+-D HXCPP_CONFIG=hxcpp_config.xml
