@@ -164,6 +164,27 @@ void ps4_rect(int x, int y, int w, int h, uint32_t rgb)
         for (int xx = x0; xx < x1; xx++) p[yy * W + xx] = c;
 }
 
+void ps4_rect_alpha(int x, int y, int w, int h, uint32_t rgb, int alpha)
+{
+    if (!videoReady || alpha <= 0) return;
+    if (alpha >= 255) { ps4_rect(x, y, w, h, rgb); return; }
+    int x0 = x < 0 ? 0 : x, y0 = y < 0 ? 0 : y;
+    int x1 = x + w > W ? W : x + w, y1 = y + h > H ? H : y + h;
+    uint32_t a = (uint32_t)alpha;
+    uint32_t sr = (rgb >> 16) & 255, sg = (rgb >> 8) & 255, sb = rgb & 255;
+    uint32_t *p = (uint32_t *)fb[cur];
+    for (int yy = y0; yy < y1; yy++)
+        for (int xx = x0; xx < x1; xx++)
+        {
+            uint32_t d = p[yy * W + xx];
+            uint32_t dr = (d >> 16) & 255, dg = (d >> 8) & 255, db = d & 255;
+            uint32_t r = (sr * a + dr * (255 - a)) / 255;
+            uint32_t g = (sg * a + dg * (255 - a)) / 255;
+            uint32_t b = (sb * a + db * (255 - a)) / 255;
+            p[yy * W + xx] = enc((r << 16) | (g << 8) | b);
+        }
+}
+
 void ps4_blit(const uint8_t *rgba, int w, int h, int dx, int dy)
 {
     if (!videoReady || !rgba) return;
@@ -206,6 +227,18 @@ int ps4_image_load(const char *path)
     images[id].w = w;
     images[id].h = h;
     return id;
+}
+
+int ps4_image_width(int id)
+{
+    if (id < 0 || id >= MAX_IMAGES || !images[id].px) return 0;
+    return images[id].w;
+}
+
+int ps4_image_height(int id)
+{
+    if (id < 0 || id >= MAX_IMAGES || !images[id].px) return 0;
+    return images[id].h;
 }
 
 void ps4_image_free(int id)
