@@ -85,7 +85,7 @@ $(OUTDIR)/sce_sys/param.sfo: | $(OUTDIR)
 
 $(OUTDIR)/sce_sys/icon0.png: $(ICON) | $(OUTDIR)
 	mkdir -p $(OUTDIR)/sce_sys
-	cp $< $@
+	convert $< -resize '512x512!' -strip PNG32:$@
 
 $(OUTDIR)/pkg.gp4: $(OUTDIR)/eboot.bin $(OUTDIR)/sce_sys/param.sfo $(OUTDIR)/sce_sys/icon0.png
 	cd $(OUTDIR) && $(BIN)/create-gp4 -out pkg.gp4 --content-id=$(CONTENT_ID) --files "eboot.bin sce_sys/param.sfo sce_sys/icon0.png"
