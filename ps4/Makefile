@@ -29,7 +29,7 @@ SOURCES := $(wildcard $(SRCDIR)/*.cpp)
 OBJECTS := $(patsubst $(SRCDIR)/%.cpp,$(OUTDIR)/%.o,$(SOURCES))
 STATICLIBS := $(wildcard $(LIBDIR)/*.a)
 
-LIBS := -lc -lkernel -lc++
+LIBS := -lc -lkernel -lc++ -lSceVideoOut -lScePad -lSceUserService -lSceAudioOut
 
 COMMON := --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -isysroot $(TOOLCHAIN) -isystem $(TOOLCHAIN)/include
 CXXFLAGS := $(COMMON) -isystem $(TOOLCHAIN)/include/c++/v1 -std=c++17 -O2 -c
