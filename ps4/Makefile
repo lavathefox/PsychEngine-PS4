@@ -45,6 +45,7 @@ pkg: $(PKG)
 hx:
 	mkdir -p "$$(haxelib libpath hxcpp)/toolchain"
 	cp openorbis-toolchain.xml "$$(haxelib libpath hxcpp)/toolchain/openorbis-toolchain.xml"
+	printf '#include <locale.h>\n' > "$$(haxelib libpath hxcpp)/include/xlocale.h"
 	haxe build.hxml
 	mkdir -p $(LIBDIR)
 	cp $(OUTDIR)/hx/*.a $(LIBDIR)/
