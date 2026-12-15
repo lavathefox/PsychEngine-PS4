@@ -17,6 +17,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       DOTNET_ROLL_FORWARD: Major
       DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: 1
+      DOTNET_gcServer: 0
     steps:
       - uses: actions/checkout@v4
 
@@ -34,7 +36,7 @@ jobs:
       - name: Install LLVM 12
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang-12 lld-12 make zip
+          sudo apt-get install -y clang-12 lld-12 make zip libicu70
           sudo ln -sf /usr/bin/clang-12 /usr/local/bin/clang
           sudo ln -sf /usr/bin/clang++-12 /usr/local/bin/clang++
           sudo ln -sf /usr/bin/ld.lld-12 /usr/local/bin/ld.lld
