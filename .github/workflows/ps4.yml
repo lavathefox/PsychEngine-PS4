@@ -79,6 +79,12 @@ jobs:
           path: ps4/build/*.pkg
           if-no-files-found: error
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PsychEngine-PS4-shadps4
+          path: ps4/build/shadps4/*
+          if-no-files-found: error
+
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
-        run: gh release create "${{ github.ref_name }}" ps4/build/*.pkg --title "${{ github.ref_name }}" --generate-notes
+        run: gh release create "${{ github.ref_name }}" ps4/build/*.pkg ps4/build/shadps4/PsychEnginePS4.elf --title "${{ github.ref_name }}" --generate-notes
