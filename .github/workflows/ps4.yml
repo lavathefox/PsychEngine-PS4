@@ -41,6 +41,11 @@ jobs:
           sudo ln -sf /usr/bin/clang++-12 /usr/local/bin/clang++
           sudo ln -sf /usr/bin/ld.lld-12 /usr/local/bin/ld.lld
 
+      - name: Install libssl1.1
+        run: |
+          curl -fsSLO http://security.ubuntu.com/ubuntu/pool/main/o/openssl/libssl1.1_1.1.1f-1ubuntu2.24_amd64.deb
+          sudo dpkg -i libssl1.1_1.1.1f-1ubuntu2.24_amd64.deb
+
       - name: Install OpenOrbis toolchain
         run: |
           mkdir -p "$RUNNER_TEMP/oo-dl" "$RUNNER_TEMP/oo"
