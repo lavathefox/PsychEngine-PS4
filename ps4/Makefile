@@ -42,12 +42,17 @@ all:
 
 pkg: $(PKG)
 
+HXCPP_SYS = "$$(haxelib libpath hxcpp)/src/hx/libs/std/Sys.cpp"
+
 hx:
 	mkdir -p "$$(haxelib libpath hxcpp)/toolchain"
 	cp openorbis-toolchain.xml "$$(haxelib libpath hxcpp)/toolchain/openorbis-toolchain.xml"
 	printf '#include <locale.h>\n' > "$$(haxelib libpath hxcpp)/include/xlocale.h"
-	sed -i 's/_wsetlocale(LC_TIME,l\.wchar_str())/setlocale(LC_TIME,l.utf8_str())/' "$$(haxelib libpath hxcpp)/src/hx/libs/std/Sys.cpp"
-	sed -i 's/^#error Unknow system string/return HX_CSTRING("BSD");/' "$$(haxelib libpath hxcpp)/src/hx/libs/std/Sys.cpp"
+	sed -i 's/_wsetlocale(LC_TIME,l\.wchar_str())/setlocale(LC_TIME,l.utf8_str())/' $(HXCPP_SYS)
+	sed -i 's/^#error Unknow system string/return HX_CSTRING("BSD");/' $(HXCPP_SYS)
+	grep -qF 'return HX_CSTRING("BSD");' $(HXCPP_SYS)
+	! grep -q '_wsetlocale(LC_TIME,l.wchar_str())' $(HXCPP_SYS)
+	rm -rf build/hx
 	haxe build.hxml
 	mkdir -p $(LIBDIR)
 	cp $(OUTDIR)/hx/*.a $(LIBDIR)/
