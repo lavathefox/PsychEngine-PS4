@@ -2,11 +2,18 @@
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <math.h>
 #include <orbis/libkernel.h>
 #include <orbis/VideoOut.h>
 #include <orbis/Pad.h>
 #include <orbis/UserService.h>
 #include <orbis/AudioOut.h>
+
+extern "C" {
+int16_t *ps4_audio_decode(const char *path, size_t *outFrames);
+uint8_t *ps4_png_decode(const char *path, int *w, int *h);
+void ps4_png_free(uint8_t *px);
+}
 
 namespace {
 const int W = 1920;
@@ -35,6 +42,10 @@ size_t audioPos = 0;
 bool audioLoop = false;
 bool audioPlaying = false;
 bool audioThreadStarted = false;
+
+struct Image { uint8_t *px; int w; int h; };
+const int MAX_IMAGES = 1024;
+Image images[MAX_IMAGES];
 
 inline uint32_t enc(uint32_t rgb) { return 0x80000000u | (rgb & 0xFFFFFFu); }
 
@@ -116,8 +127,6 @@ bool initAudio()
     return true;
 }
 
-uint32_t rd32(const uint8_t *p) { return p[0] | (p[1] << 8) | (p[2] << 16) | ((uint32_t)p[3] << 24); }
-uint16_t rd16(const uint8_t *p) { return p[0] | (p[1] << 8); }
 }
 
 extern "C" {
@@ -185,6 +194,74 @@ void ps4_blit(const uint8_t *rgba, int w, int h, int dx, int dy)
     }
 }
 
+int ps4_image_load(const char *path)
+{
+    int id = -1;
+    for (int i = 0; i < MAX_IMAGES; i++) if (!images[i].px) { id = i; break; }
+    if (id < 0) return -1;
+    int w = 0, h = 0;
+    uint8_t *px = ps4_png_decode(path, &w, &h);
+    if (!px) return -1;
+    images[id].px = px;
+    images[id].w = w;
+    images[id].h = h;
+    return id;
+}
+
+void ps4_image_free(int id)
+{
+    if (id < 0 || id >= MAX_IMAGES || !images[id].px) return;
+    ps4_png_free(images[id].px);
+    images[id].px = nullptr;
+    images[id].w = 0;
+    images[id].h = 0;
+}
+
+void ps4_image_draw(int id, int sx, int sy, int sw, int sh, double dx, double dy, double dw, double dh, int alpha, int flipX)
+{
+    if (!videoReady || id < 0 || id >= MAX_IMAGES || !images[id].px) return;
+    if (dw <= 0 || dh <= 0 || sw <= 0 || sh <= 0 || alpha <= 0) return;
+    if (alpha > 255) alpha = 255;
+    const Image &im = images[id];
+    int x0 = (int)floor(dx), y0 = (int)floor(dy);
+    int x1 = (int)ceil(dx + dw), y1 = (int)ceil(dy + dh);
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > W) x1 = W;
+    if (y1 > H) y1 = H;
+    uint32_t *p = (uint32_t *)fb[cur];
+    for (int yy = y0; yy < y1; yy++)
+    {
+        int ty = (int)((yy + 0.5 - dy) * sh / dh);
+        if (ty < 0) ty = 0;
+        if (ty > sh - 1) ty = sh - 1;
+        int srcY = sy + ty;
+        if (srcY < 0 || srcY >= im.h) continue;
+        for (int xx = x0; xx < x1; xx++)
+        {
+            int tx = (int)((xx + 0.5 - dx) * sw / dw);
+            if (tx < 0) tx = 0;
+            if (tx > sw - 1) tx = sw - 1;
+            int srcX = sx + (flipX ? sw - 1 - tx : tx);
+            if (srcX < 0 || srcX >= im.w) continue;
+            const uint8_t *s = im.px + ((size_t)srcY * im.w + srcX) * 4;
+            uint32_t a = (uint32_t)s[3] * (uint32_t)alpha / 255;
+            if (a == 0) continue;
+            if (a == 255)
+            {
+                p[yy * W + xx] = enc(((uint32_t)s[0] << 16) | ((uint32_t)s[1] << 8) | s[2]);
+                continue;
+            }
+            uint32_t d = p[yy * W + xx];
+            uint32_t dr = (d >> 16) & 255, dg = (d >> 8) & 255, db = d & 255;
+            uint32_t r = (s[0] * a + dr * (255 - a)) / 255;
+            uint32_t g = (s[1] * a + dg * (255 - a)) / 255;
+            uint32_t b = (s[2] * a + db * (255 - a)) / 255;
+            p[yy * W + xx] = enc((r << 16) | (g << 8) | b);
+        }
+    }
+}
+
 void ps4_present()
 {
     if (!videoReady) return;
@@ -227,51 +304,10 @@ int ps4_pad_axis(int i)
 
 int ps4_audio_play(const char *path, int loop)
 {
-    FILE *f = fopen(path, "rb");
-    if (!f) return -1;
-    fseek(f, 0, SEEK_END);
-    long size = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    if (size < 44) { fclose(f); return -2; }
-    uint8_t *buf = (uint8_t *)malloc(size);
-    if (!buf || fread(buf, 1, size, f) != (size_t)size) { fclose(f); free(buf); return -3; }
-    fclose(f);
-    if (memcmp(buf, "RIFF", 4) != 0 || memcmp(buf + 8, "WAVE", 4) != 0) { free(buf); return -4; }
-    uint16_t fmt = 0, ch = 0, bits = 0;
-    uint32_t rate = 0;
-    const uint8_t *data = nullptr;
-    uint32_t dataSize = 0;
-    long off = 12;
-    while (off + 8 <= size)
-    {
-        uint32_t len = rd32(buf + off + 4);
-        if (memcmp(buf + off, "fmt ", 4) == 0 && off + 8 + 16 <= size)
-        {
-            fmt = rd16(buf + off + 8);
-            ch = rd16(buf + off + 10);
-            rate = rd32(buf + off + 12);
-            bits = rd16(buf + off + 22);
-        }
-        else if (memcmp(buf + off, "data", 4) == 0)
-        {
-            data = buf + off + 8;
-            dataSize = len;
-            if (off + 8 + (long)dataSize > size) dataSize = (uint32_t)(size - off - 8);
-            break;
-        }
-        off += 8 + len + (len & 1);
-    }
-    if (!data || fmt != 1 || bits != 16 || rate != 48000 || (ch != 1 && ch != 2)) { free(buf); return -5; }
-    size_t frames = dataSize / (2 * ch);
-    int16_t *pcm = (int16_t *)malloc(frames * 4);
-    if (!pcm) { free(buf); return -6; }
-    const int16_t *src = (const int16_t *)data;
-    for (size_t i = 0; i < frames; i++)
-    {
-        pcm[i * 2] = src[i * ch];
-        pcm[i * 2 + 1] = src[i * ch + (ch - 1)];
-    }
-    free(buf);
+    if (!audioThreadStarted) return -2;
+    size_t frames = 0;
+    int16_t *pcm = ps4_audio_decode(path, &frames);
+    if (!pcm) return -1;
     int16_t *old;
     scePthreadMutexLock(&audioMutex);
     old = audioData;
