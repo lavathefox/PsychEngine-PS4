@@ -43,8 +43,8 @@ all:
 pkg: $(PKG)
 
 hx:
-	mkdir -p toolchain
-	cp openorbis-toolchain.xml toolchain/openorbis-toolchain.xml
+	mkdir -p "$$(haxelib libpath hxcpp)/toolchain"
+	cp openorbis-toolchain.xml "$$(haxelib libpath hxcpp)/toolchain/openorbis-toolchain.xml"
 	haxe build.hxml
 	mkdir -p $(LIBDIR)
 	cp $(OUTDIR)/hx/*.a $(LIBDIR)/
@@ -84,6 +84,6 @@ $(PKG): $(OUTDIR)/pkg.gp4
 	cd $(OUTDIR) && $(PKGTOOL) pkg_build pkg.gp4 .
 
 clean:
-	rm -rf $(OUTDIR) toolchain
+	rm -rf $(OUTDIR)
 
 .PHONY: all pkg hx clean
