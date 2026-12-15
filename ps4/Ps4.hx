@@ -18,7 +18,7 @@ void ps4_audio_stop();
 int ps4_audio_position_ms();
 }
 ')
-class PS4
+class Ps4
 {
 	public static inline var L3 = 0x2;
 	public static inline var R3 = 0x4;
