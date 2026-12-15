@@ -2,6 +2,7 @@
 <set name="HXCPP_M64" value="1" />
 <set name="OBJEXT" value=".o" />
 <compiler id="openorbis" exe="clang++">
+<flag value="-I${HXCPP}/include" />
 <flag value="--target=x86_64-pc-freebsd12-elf" />
 <flag value="-fPIC" />
 <flag value="-funwind-tables" />
