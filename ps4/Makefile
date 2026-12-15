@@ -70,6 +70,7 @@ $(OUTDIR)/eboot.bin: $(OUTDIR)/$(TARGET).elf
 	$(BIN)/create-fself -in=$< -out=$(OUTDIR)/$(TARGET).oelf --eboot $@ --paid 0x3800000000000011
 
 $(OUTDIR)/sce_sys/param.sfo: | $(OUTDIR)
+	mkdir -p $(OUTDIR)/sce_sys
 	$(PKGTOOL) sfo_new $@
 	$(PKGTOOL) sfo_setentry $@ APP_TYPE --type Integer --maxsize 4 --value 0
 	$(PKGTOOL) sfo_setentry $@ APP_VER --type Utf8 --maxsize 8 --value '$(APP_VER)'
@@ -83,6 +84,7 @@ $(OUTDIR)/sce_sys/param.sfo: | $(OUTDIR)
 	$(PKGTOOL) sfo_setentry $@ VERSION --type Utf8 --maxsize 8 --value '$(VERSION)'
 
 $(OUTDIR)/sce_sys/icon0.png: $(ICON) | $(OUTDIR)
+	mkdir -p $(OUTDIR)/sce_sys
 	cp $< $@
 
 $(OUTDIR)/pkg.gp4: $(OUTDIR)/eboot.bin $(OUTDIR)/sce_sys/param.sfo $(OUTDIR)/sce_sys/icon0.png
