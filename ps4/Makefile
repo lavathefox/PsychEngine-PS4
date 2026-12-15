@@ -36,7 +36,16 @@ LDFLAGS := -m elf_x86_64 -pie --script $(TOOLCHAIN)/link.x --eh-frame-hdr -L$(TO
 
 PKG := $(OUTDIR)/$(CONTENT_ID).pkg
 
-all: $(PKG)
+all:
+	$(MAKE) hx
+	$(MAKE) pkg
+
+pkg: $(PKG)
+
+hx:
+	haxe build.hxml
+	mkdir -p $(LIBDIR)
+	cp $(OUTDIR)/hx/*.a $(LIBDIR)/
 
 $(OUTDIR):
 	mkdir -p $(OUTDIR)/sce_sys
@@ -75,4 +84,4 @@ $(PKG): $(OUTDIR)/pkg.gp4
 clean:
 	rm -rf $(OUTDIR)
 
-.PHONY: all clean
+.PHONY: all pkg hx clean
