@@ -32,18 +32,59 @@ class Atlas
 		image = Ps4.imageLoad(png);
 		var text = sys.io.File.getContent(xml);
 		if (text.length > 0 && text.charCodeAt(0) == 0xFEFF) text = text.substr(1);
-		var root = Xml.parse(text).firstElement();
-		for (e in root.elementsNamed("SubTexture"))
+		var pos = 0;
+		while (true)
 		{
-			var w = num(e, "width", 0);
-			var h = num(e, "height", 0);
-			frames.set(e.get("name"), new Frame(num(e, "x", 0), num(e, "y", 0), w, h, num(e, "frameX", 0), num(e, "frameY", 0), num(e, "frameWidth", w), num(e, "frameHeight", h)));
+			var s = text.indexOf("<SubTexture", pos);
+			if (s < 0) break;
+			var e = text.indexOf(">", s);
+			if (e < 0) break;
+			pos = e + 1;
+			var a = attrs(text.substring(s + 11, e));
+			var name = a.get("name");
+			if (name == null) continue;
+			var w = num(a, "width", 0);
+			var h = num(a, "height", 0);
+			frames.set(name, new Frame(num(a, "x", 0), num(a, "y", 0), w, h, num(a, "frameX", 0), num(a, "frameY", 0), num(a, "frameWidth", w), num(a, "frameHeight", h)));
 		}
 	}
 
-	static function num(e:Xml, key:String, def:Int):Int
+	static function attrs(tag:String):Map<String, String>
 	{
-		var v = e.get(key);
+		var m = new Map<String, String>();
+		var i = 0;
+		while (i < tag.length)
+		{
+			var eq = tag.indexOf("=", i);
+			if (eq < 0) break;
+			var key = StringTools.trim(tag.substring(i, eq));
+			var q = tag.charAt(eq + 1);
+			if (q != "\"" && q != "'")
+			{
+				i = eq + 1;
+				continue;
+			}
+			var end = tag.indexOf(q, eq + 2);
+			if (end < 0) break;
+			m.set(key, unescape(tag.substring(eq + 2, end)));
+			i = end + 1;
+		}
+		return m;
+	}
+
+	static function unescape(s:String):String
+	{
+		if (s.indexOf("&") < 0) return s;
+		s = StringTools.replace(s, "&quot;", "\"");
+		s = StringTools.replace(s, "&apos;", "'");
+		s = StringTools.replace(s, "&lt;", "<");
+		s = StringTools.replace(s, "&gt;", ">");
+		return StringTools.replace(s, "&amp;", "&");
+	}
+
+	static function num(a:Map<String, String>, key:String, def:Int):Int
+	{
+		var v = a.get(key);
 		if (v == null) return def;
 		var n = Std.parseInt(v);
 		return n == null ? def : n;
