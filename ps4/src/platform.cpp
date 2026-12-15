@@ -2,9 +2,6 @@
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <atomic>
-#include <mutex>
-#include <thread>
 #include <orbis/libkernel.h>
 #include <orbis/VideoOut.h>
 #include <orbis/Pad.h>
@@ -30,12 +27,13 @@ int pad = -1;
 OrbisPadData padData;
 
 int audioPort = -1;
-std::mutex audioMutex;
+OrbisPthreadMutex audioMutex;
+OrbisPthread audioThreadHandle;
 int16_t *audioData = nullptr;
 size_t audioFrames = 0;
-std::atomic<size_t> audioPos(0);
-std::atomic<bool> audioLoop(false);
-std::atomic<bool> audioPlaying(false);
+size_t audioPos = 0;
+bool audioLoop = false;
+bool audioPlaying = false;
 bool audioThreadStarted = false;
 
 inline uint32_t enc(uint32_t rgb) { return 0x80000000u | (rgb & 0xFFFFFFu); }
@@ -70,7 +68,7 @@ bool initPad()
     return pad >= 0;
 }
 
-void audioThread()
+void *audioThread(void *)
 {
     int16_t silence[AUDIO_GRAIN * 2];
     int16_t out[AUDIO_GRAIN * 2];
@@ -79,7 +77,7 @@ void audioThread()
     {
         bool playing = false;
         {
-            std::lock_guard<std::mutex> lock(audioMutex);
+            scePthreadMutexLock(&audioMutex);
             if (audioPlaying && audioData && audioFrames > 0)
             {
                 size_t pos = audioPos;
@@ -97,9 +95,11 @@ void audioThread()
                 audioPos = pos;
                 playing = true;
             }
+            scePthreadMutexUnlock(&audioMutex);
         }
         sceAudioOutOutput(audioPort, playing ? (const void *)out : (const void *)silence);
     }
+    return nullptr;
 }
 
 bool initAudio()
@@ -110,7 +110,8 @@ bool initAudio()
     if (!audioThreadStarted)
     {
         audioThreadStarted = true;
-        std::thread(audioThread).detach();
+        scePthreadMutexInit(&audioMutex, nullptr, "psych audio mutex");
+        if (scePthreadCreate(&audioThreadHandle, nullptr, audioThread, nullptr, "psych audio") != 0) return false;
     }
     return true;
 }
@@ -272,27 +273,31 @@ int ps4_audio_play(const char *path, int loop)
     }
     free(buf);
     int16_t *old;
-    {
-        std::lock_guard<std::mutex> lock(audioMutex);
-        old = audioData;
-        audioData = pcm;
-        audioFrames = frames;
-        audioPos = 0;
-        audioLoop = loop != 0;
-        audioPlaying = true;
-    }
+    scePthreadMutexLock(&audioMutex);
+    old = audioData;
+    audioData = pcm;
+    audioFrames = frames;
+    audioPos = 0;
+    audioLoop = loop != 0;
+    audioPlaying = true;
+    scePthreadMutexUnlock(&audioMutex);
     free(old);
     return 0;
 }
 
 void ps4_audio_stop()
 {
+    scePthreadMutexLock(&audioMutex);
     audioPlaying = false;
+    scePthreadMutexUnlock(&audioMutex);
 }
 
 int ps4_audio_position_ms()
 {
-    return (int)((uint64_t)audioPos * 1000 / 48000);
+    scePthreadMutexLock(&audioMutex);
+    uint64_t pos = audioPos;
+    scePthreadMutexUnlock(&audioMutex);
+    return (int)(pos * 1000 / 48000);
 }
 
 }
