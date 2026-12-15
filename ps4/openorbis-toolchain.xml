@@ -20,6 +20,7 @@
 <flag value="-Wno-unknown-pragmas" />
 <flag value="-Wno-parentheses" />
 <flag value="-Wno-invalid-offsetof" />
+<flag value="-Wno-#warnings" />
 <flag value="-DHX_LINUX" />
 <flag value="-DHXCPP_M64" />
 <include name="${HXCPP}/toolchain/common-defines.xml" />
@@ -29,9 +30,7 @@
 <ext value=".o" />
 </compiler>
 <linker id="static_link" exe="ar">
-<flag value="-rcs" />
-<fromfile value="" />
 <ext value=".a" />
-<outflag value="" />
+<outflag value="-rcs " />
 </linker>
 </xml>
