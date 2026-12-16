@@ -248,6 +248,18 @@ PatchFile "$OpenFL\src\openfl\display\BitmapData.hx" "texture freed by BitmapDat
     "`$1{NL}		#if orbis // orbis:texture-dispose{NL}		if (__texture != null) __texture.dispose();{NL}		#end" `
     "orbis:texture-dispose"
 
+$bitmapDataPath = "$OpenFL\src\openfl\display\BitmapData.hx"
+$bitmapDataText = [System.IO.File]::ReadAllText($bitmapDataPath)
+$braceRegex = New-Object System.Text.RegularExpressions.Regex('(__textureContext = null;[ \t]*\r?\n)([ \t]*\r?\n[ \t]*@:beta public function disposeImage)')
+if ($braceRegex.IsMatch($bitmapDataText)) {
+    $braceNl = if ($bitmapDataText.Contains("`r`n")) { "`r`n" } else { "`n" }
+    $bitmapDataText = $braceRegex.Replace($bitmapDataText, ('$1' + "`t}" + $braceNl + '$2'), 1)
+    [System.IO.File]::WriteAllText($bitmapDataPath, $bitmapDataText, (New-Object System.Text.UTF8Encoding($false)))
+    Note "BitmapData.dispose closing brace : restored" "Green"
+} else {
+    Note "BitmapData.dispose closing brace : already present"
+}
+
 Step "[2/6] Writing psych.hxml"
 $limeVersion = (Get-Content -LiteralPath "$Lime\haxelib.json" -Raw | ConvertFrom-Json).version
 $openflVersion = (Get-Content -LiteralPath "$OpenFL\haxelib.json" -Raw | ConvertFrom-Json).version
