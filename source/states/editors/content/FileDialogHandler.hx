@@ -1,5 +1,154 @@
 package states.editors.content;
 
+#if orbis
+import haxe.Exception;
+import sys.FileSystem;
+import sys.io.File;
+import flash.net.FileFilter;
+
+import flixel.FlxBasic;
+
+class FileDialogHandler extends FlxBasic
+{
+	static inline var IMPORT_DIR:String = 'imports';
+	static inline var EXPORT_DIR:String = 'exports';
+
+	public var onComplete:Void->Void;
+	public var onCancel:Void->Void;
+	public var onError:Void->Void;
+
+	public var data:String;
+	public var path:String;
+	public var completed:Bool = true;
+
+	public function save(?fileName:String = '', ?dataToSave:String = '', ?onComplete:Void->Void, ?onCancel:Void->Void, ?onError:Void->Void)
+	{
+		_startUp(onComplete, onCancel, onError);
+		try
+		{
+			var name:String = (fileName == null || fileName.length < 1) ? 'untitled.json' : haxe.io.Path.withoutDirectory(fileName);
+			path = _folder(EXPORT_DIR) + name;
+			File.saveContent(path, dataToSave);
+			trace('Saved file to: $path');
+			_finish(this.onComplete);
+		}
+		catch(e:Dynamic)
+		{
+			trace('Failed to save file: $e');
+			_finish(this.onError);
+		}
+	}
+
+	public function open(?defaultName:String = null, ?title:String = null, ?filter:Array<FileFilter> = null, ?onComplete:Void->Void, ?onCancel:Void->Void, ?onError:Void->Void)
+	{
+		_startUp(onComplete, onCancel, onError);
+		if(filter == null) filter = [new FileFilter('JSON', 'json')];
+		try
+		{
+			var found:String = _find(_folder(IMPORT_DIR), defaultName, filter);
+			if(found == null)
+			{
+				trace('No compatible file found in: ' + _folder(IMPORT_DIR));
+				_finish(this.onCancel);
+				return;
+			}
+			path = found;
+			data = File.getContent(path);
+			trace('Loaded file from: $path');
+			_finish(this.onComplete);
+		}
+		catch(e:Dynamic)
+		{
+			trace('Failed to load file: $e');
+			_finish(this.onError);
+		}
+	}
+
+	public function openDirectory(?title:String = null, ?onComplete:Void->Void, ?onCancel:Void->Void, ?onError:Void->Void)
+	{
+		_startUp(onComplete, onCancel, onError);
+		try
+		{
+			var saving:Bool = (title != null && (title.indexOf('Save') == 0));
+			path = haxe.io.Path.removeTrailingSlashes(_folder(saving ? EXPORT_DIR : IMPORT_DIR));
+			trace('Loaded directory: $path');
+			_finish(this.onComplete);
+		}
+		catch(e:Dynamic)
+		{
+			trace('Failed to open directory: $e');
+			_finish(this.onError);
+		}
+	}
+
+	function _folder(name:String):String
+	{
+		var folder:String = haxe.io.Path.addTrailingSlash(Sys.getCwd()) + name;
+		if(!FileSystem.exists(folder)) FileSystem.createDirectory(folder);
+		return folder + '/';
+	}
+
+	function _find(folder:String, defaultName:String, filter:Array<FileFilter>):String
+	{
+		if(defaultName != null && FileSystem.exists(folder + defaultName)) return folder + defaultName;
+
+		var extensions:Array<String> = [];
+		for (type in filter)
+			for (extension in type.extension.split(';'))
+				extensions.push(StringTools.replace(extension, '*.', '').toLowerCase());
+
+		var best:String = null;
+		var bestTime:Float = -1;
+		for (file in FileSystem.readDirectory(folder))
+		{
+			var full:String = folder + file;
+			if(FileSystem.isDirectory(full)) continue;
+			if(extensions.length > 0 && !extensions.contains(haxe.io.Path.extension(file).toLowerCase())) continue;
+
+			var time:Float = FileSystem.stat(full).mtime.getTime();
+			if(time > bestTime)
+			{
+				best = full;
+				bestTime = time;
+			}
+		}
+		return best;
+	}
+
+	function _startUp(onComplete:Void->Void, onCancel:Void->Void, onError:Void->Void)
+	{
+		if(!completed)
+		{
+			throw new Exception('You must finish previous operation before starting a new one.');
+		}
+
+		this.onComplete = onComplete;
+		this.onCancel = onCancel;
+		this.onError = onError;
+		this.completed = false;
+
+		this.data = null;
+		this.path = null;
+	}
+
+	function _finish(callback:Void->Void)
+	{
+		completed = true;
+		if(callback != null) callback();
+	}
+
+	override function destroy()
+	{
+		onComplete = null;
+		onCancel = null;
+		onError = null;
+		data = null;
+		path = null;
+		completed = true;
+		super.destroy();
+	}
+}
+#else
 import openfl.net.FileReference;
 import openfl.events.Event;
 import openfl.events.IOErrorEvent;
@@ -11,7 +160,6 @@ import lime.ui.*;
 
 import flixel.FlxBasic;
 
-//Currently only supports OPEN and SAVE, might change that in the future, who knows
 class FileDialogHandler extends FlxBasic
 {
 	var _fileRef:FileReferenceCustom;
@@ -25,7 +173,6 @@ class FileDialogHandler extends FlxBasic
 		super();
 	}
 
-	// callbacks
 	public var onComplete:Void->Void;
 	public var onCancel:Void->Void;
 	public var onError:Void->Void;
@@ -174,7 +321,6 @@ class FileDialogHandler extends FlxBasic
 	}
 }
 
-//Only way I could find to keep the path after saving a file
 class FileReferenceCustom extends FileReference
 {
 	@:allow(backend.FileDialogHandler)
@@ -243,3 +389,4 @@ class FileReferenceCustom extends FileReference
 		return false;
 	}
 }
+#end
