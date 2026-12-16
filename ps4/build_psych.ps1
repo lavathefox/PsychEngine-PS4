@@ -35,6 +35,7 @@ $Libraries = @("flixel", "flixel-addons", "tjson", "hscript-iris", "flxanimate")
 if (Test-Path -LiteralPath "$Psych\assets\base_game") { $Libraries += @("funkin.vis", "grig.audio") }
 if ($Lua) { $Libraries += "linc_luajit" }
 $NotFromRepo = @("lime", "openfl", "hxcpp", "hxcpp-debug-server", "hxvlc", "hxdiscord_rpc", "haxeui-core", "haxeui-flixel", "newgrounds")
+$ExcludeModules = @("states.stages.Template")
 
 $FlagsOn = @("MODS_ALLOWED", "HSCRIPT_ALLOWED", "ACHIEVEMENTS_ALLOWED", "TRANSLATIONS_ALLOWED", "SHOW_LOADING_SCREEN", "PSYCH_WATERMARKS")
 if (Test-Path -LiteralPath "$Psych\assets\base_game") { $FlagsOn += "BASE_GAME_FILES" }
@@ -367,8 +368,8 @@ foreach ($dir in (Get-ChildItem -LiteralPath "$Psych\source" -Directory | ForEac
         $expectedPackage = ([System.IO.Path]::GetDirectoryName($relative)) -replace '[\\/]', '.'
         $packageMatch = [regex]::Match([System.IO.File]::ReadAllText($file.FullName), '(?m)^\s*package\s*([\w\.]*)\s*;')
         $declaredPackage = if ($packageMatch.Success) { $packageMatch.Groups[1].Value } else { "" }
-        if (($declaredPackage -ne $expectedPackage) -or (Test-EmptyModule $file.FullName $SourceDefines)) {
-            $module = ($relative -replace '\.hx$', '') -replace '[\\/]', '.'
+        $module = ($relative -replace '\.hx$', '') -replace '[\\/]', '.'
+        if (($ExcludeModules -contains $module) -or ($declaredPackage -ne $expectedPackage) -or (Test-EmptyModule $file.FullName $SourceDefines)) {
             $ignored += "'$module'"
         }
     }
