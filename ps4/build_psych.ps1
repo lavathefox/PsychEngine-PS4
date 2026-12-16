@@ -302,7 +302,7 @@ $lines += @(
     "-D FLX_NO_FOCUS_LOST_SCREEN",
     "-D NAPE_RELEASE_BUILD",
     "-D no-deprecation-warnings",
-    "-D LIME_A=" + (Slash $lib),
+    ("-D LIME_A=" + (Slash $lib)),
     "-dce no",
     "--macro allowPackage('flash')"
 )
