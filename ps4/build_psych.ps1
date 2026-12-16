@@ -383,7 +383,7 @@ $lines += @(
     "--macro include('flxanimate', true, ['flxanimate.format.JsonParser', 'flxanimate.motion.easing.*', 'flxanimate.motion.TweenManager', 'flxanimate.animate.FlxSymbolDictionary'])",
     "--macro include('openfl')",
     "--macro include('lime', true, ['lime.tools.*', 'lime._internal.*'])",
-    "--macro include('flixel', true, ['flixel.addons.editors.spine.*', 'flixel.addons.nape.*', 'flixel.system.macros.*', 'flixel.addons.tile.FlxRayCastTilemap'])",
+    "--macro include('flixel', true, ['flixel.addons.editors.spine.*', 'flixel.addons.nape.*', 'flixel.system.macros.*', 'flixel.addons.tile.FlxRayCastTilemap', 'flixel.addons.plugin.screengrab.*'])",
     "-main $Main",
     "-D orbis",
     "-D ps4",
