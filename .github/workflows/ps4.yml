@@ -10,15 +10,21 @@ on:
 permissions:
   contents: write
 
+env:
+  NATIVE_REPO: https://github.com/KSOFCCS/FunkinNative.git
+  NATIVE_REF: ''
+  OO_REPO: OpenOrbis/OpenOrbis-PS4-Toolchain
+  FFMPEG_CACHE_VERSION: '7.1.1-1'
+
 jobs:
   build:
-    runs-on: ubuntu-22.04
+    runs-on: windows-2022
+    timeout-minutes: 300
     env:
       GH_TOKEN: ${{ github.token }}
       DOTNET_ROLL_FORWARD: Major
       DOTNET_CLI_TELEMETRY_OPTOUT: 1
       DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: 1
-      DOTNET_gcServer: 0
     steps:
       - uses: actions/checkout@v4
 
@@ -30,61 +36,177 @@ jobs:
         with:
           haxe-version: 4.3.7
 
-      - name: Install hxcpp
-        run: haxelib install hxcpp --quiet
-
-      - name: Install LLVM 12
+      - name: Map drive S
         run: |
-          sudo apt-get update
-          sudo apt-get install -y clang-12 lld-12 make zip libicu70
-          sudo ln -sf /usr/bin/clang-12 /usr/local/bin/clang
-          sudo ln -sf /usr/bin/clang++-12 /usr/local/bin/clang++
-          sudo ln -sf /usr/bin/ld.lld-12 /usr/local/bin/ld.lld
-
-      - name: Install libssl1.1
-        run: |
-          curl -fsSLO http://security.ubuntu.com/ubuntu/pool/main/o/openssl/libssl1.1_1.1.1f-1ubuntu2.24_amd64.deb
-          sudo dpkg -i libssl1.1_1.1.1f-1ubuntu2.24_amd64.deb
+          $dir = Join-Path $env:RUNNER_TEMP 's'
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          subst S: $dir
+          if (-not (Test-Path S:\)) { throw 'subst failed' }
+          exit 0
 
       - name: Install OpenOrbis toolchain
         run: |
-          mkdir -p "$RUNNER_TEMP/oo-dl" "$RUNNER_TEMP/oo"
-          ASSETS=$(gh release view --repo OpenOrbis/OpenOrbis-PS4-Toolchain --json assets --jq '.assets[].name')
-          echo "$ASSETS"
-          ASSET=$(echo "$ASSETS" | grep -iE '\.(tar\.gz|tgz|zip)$' | grep -iE 'llvm-?12' | head -n 1 || true)
-          [ -z "$ASSET" ] && ASSET=$(echo "$ASSETS" | grep -iE '\.(tar\.gz|tgz|zip)$' | grep -iE 'linux' | head -n 1 || true)
-          [ -z "$ASSET" ] && ASSET=$(echo "$ASSETS" | grep -iE '\.(tar\.gz|tgz|zip)$' | grep -ivE 'win|mac|osx|darwin|sample' | head -n 1 || true)
-          [ -z "$ASSET" ] && ASSET=$(echo "$ASSETS" | grep -iE '\.(tar\.gz|tgz|zip)$' | head -n 1 || true)
-          test -n "$ASSET"
-          gh release download --repo OpenOrbis/OpenOrbis-PS4-Toolchain --pattern "$ASSET" --dir "$RUNNER_TEMP/oo-dl"
-          cd "$RUNNER_TEMP/oo-dl"
-          for f in *; do
-            case "$f" in
-              *.tar.gz|*.tgz) tar -xzf "$f" -C "$RUNNER_TEMP/oo" ;;
-              *.zip) unzip -q "$f" -d "$RUNNER_TEMP/oo" ;;
-            esac
-          done
-          LINKX=$(find "$RUNNER_TEMP/oo" -name link.x | head -n 1)
-          test -n "$LINKX"
-          ROOT=$(dirname "$LINKX")
-          echo "OO_PS4_TOOLCHAIN=$ROOT" >> "$GITHUB_ENV"
-          find "$ROOT/bin/linux" -type f -exec chmod +x {} +
+          if (-not (Test-Path S:\)) { subst S: "$env:RUNNER_TEMP\s" }
+          $dl = Join-Path $env:RUNNER_TEMP 'oo-dl'
+          $ex = Join-Path $env:RUNNER_TEMP 'oo-ex'
+          New-Item -ItemType Directory -Force -Path $dl, $ex, 'S:\OpenOrbis' | Out-Null
+          $names = @(gh release view --repo $env:OO_REPO --json assets --jq '.assets[].name')
+          $names
+          foreach ($name in $names) {
+            if ($name -match '\.(zip|tar\.gz|tgz)$' -and $name -notmatch 'sample') {
+              gh release download --repo $env:OO_REPO --pattern $name --dir $dl
+            }
+          }
+          foreach ($file in Get-ChildItem $dl -File) {
+            if ($file.Name -match '\.zip$') { Expand-Archive -LiteralPath $file.FullName -DestinationPath $ex -Force }
+            else { tar -xzf $file.FullName -C $ex }
+          }
+          $exe = Get-ChildItem $ex -Recurse -Filter create-fself.exe | Select-Object -First 1
+          if (-not $exe) {
+            Get-ChildItem $ex -Recurse -Directory -Depth 3 | Select-Object -First 60 -ExpandProperty FullName
+            throw 'create-fself.exe not found in the OpenOrbis release assets'
+          }
+          $root = $exe.Directory.Parent.Parent.FullName
+          Move-Item -LiteralPath $root -Destination 'S:\OpenOrbis\PS4Toolchain'
+          if (-not (Test-Path 'S:\OpenOrbis\PS4Toolchain\link.x')) { throw 'link.x missing in the toolchain' }
+          'OO_PS4_TOOLCHAIN=S:\OpenOrbis\PS4Toolchain' | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          exit 0
 
-      - name: Build
-        run: make -C ps4 all
+      - name: Link LLVM
+        run: |
+          if (-not (Test-Path S:\)) { subst S: "$env:RUNNER_TEMP\s" }
+          $llvm = 'C:\Program Files\LLVM'
+          if (-not (Test-Path "$llvm\bin\ld.lld.exe")) { choco install llvm -y --no-progress }
+          New-Item -ItemType Junction -Path 'S:\LLVM' -Target $llvm | Out-Null
+          if (-not (Test-Path 'S:\LLVM\bin\clang.exe')) { throw 'clang not found' }
+          exit 0
 
-      - uses: actions/upload-artifact@v4
+      - name: Clone FunkinNative
+        id: native
+        run: |
+          if (-not (Test-Path S:\)) { subst S: "$env:RUNNER_TEMP\s" }
+          git config --system core.longpaths true
+          git clone $env:NATIVE_REPO S:\KSOFCC\FridayNative
+          if ($LASTEXITCODE -ne 0) { throw 'clone failed' }
+          if ($env:NATIVE_REF) { git -C S:\KSOFCC\FridayNative checkout $env:NATIVE_REF }
+          $sha = git -C S:\KSOFCC\FridayNative rev-parse HEAD
+          "sha=$sha" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          exit 0
+
+      - name: Cache FFmpeg for PS4
+        id: ffcache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}\s\KSOFCC\FridayNative\third_party\ffmpeg\ps4
+          key: ffmpeg-ps4-${{ env.FFMPEG_CACHE_VERSION }}-${{ steps.native.outputs.sha }}
+
+      - name: Apply FunkinNative overlay
+        run: |
+          if (-not (Test-Path S:\)) { subst S: "$env:RUNNER_TEMP\s" }
+          powershell -NoProfile -ExecutionPolicy Bypass -File S:\KSOFCC\FridayNative\scripts\setup\apply_overlay.ps1
+          exit $LASTEXITCODE
+
+      - name: Install Haxe libraries
+        run: |
+          haxelib install lime 8.1.2 --quiet --always
+          haxelib install openfl 9.3.3 --quiet --always
+          haxelib install flixel 5.6.1 --quiet --always
+          haxelib install flixel-addons 3.2.2 --quiet --always
+          haxelib install hscript-iris 1.1.3 --quiet --always
+          haxelib install tjson 1.4.0 --quiet --always
+          haxelib git flxanimate https://github.com/Dot-Stuff/flxanimate 768740a56b26aa0c072720e0d1236b94afe68e3e
+          haxelib git funkin.vis https://github.com/FunkinCrew/funkVis 22b1ce089dd924f15cdc4632397ef3504d464e90
+          haxelib git grig.audio https://gitlab.com/haxe-grig/grig.audio.git cbf91e2180fd2e374924fe74844086aab7891666
+          exit 0
+
+      - name: Prepare hxcpp, Lime and OpenFL forks
+        run: |
+          if (-not (Test-Path S:\)) { subst S: "$env:RUNNER_TEMP\s" }
+          $third = 'S:\KSOFCC\FridayNative\third_party'
+          Push-Location "$third\hxcpp\tools\hxcpp"
+          haxe compile.hxml
+          if ($LASTEXITCODE -ne 0) { throw 'hxcpp tool build failed' }
+          Pop-Location
+          Push-Location "$third\hxcpp\tools\run"
+          haxe compile.hxml
+          if ($LASTEXITCODE -ne 0) { throw 'hxcpp run tool build failed' }
+          Pop-Location
+          haxelib dev hxcpp "$third\hxcpp"
+          haxelib dev lime "$third\lime"
+          haxelib dev openfl "$third\openfl"
+          exit 0
+
+      - name: Build FFmpeg for PS4
+        if: steps.ffcache.outputs.cache-hit != 'true'
+        run: |
+          if (-not (Test-Path S:\)) { subst S: "$env:RUNNER_TEMP\s" }
+          C:\msys64\usr\bin\bash.exe -lc "pacman -Sy --noconfirm --needed make nasm curl tar xz diffutils gcc"
+          powershell -NoProfile -ExecutionPolicy Bypass -File S:\KSOFCC\FridayNative\scripts\build_ffmpeg.ps1 -Msys C:\msys64 -OpenOrbis S:\OpenOrbis\PS4Toolchain -Llvm S:\LLVM\bin
+          exit $LASTEXITCODE
+
+      - name: Patch FFmpeg video
+        run: |
+          if (-not (Test-Path S:\)) { subst S: "$env:RUNNER_TEMP\s" }
+          powershell -NoProfile -ExecutionPolicy Bypass -File S:\KSOFCC\FridayNative\scripts\patch_ffmpeg_video.ps1
+          exit $LASTEXITCODE
+
+      - name: Build Lime native (Orbis, GNM)
+        run: |
+          if (-not (Test-Path S:\)) { subst S: "$env:RUNNER_TEMP\s" }
+          powershell -NoProfile -ExecutionPolicy Bypass -File S:\KSOFCC\FridayNative\scripts\build_lime_native.ps1 -Gnm
+          exit $LASTEXITCODE
+
+      - name: Build Psych Engine PS4
+        run: |
+          if (-not (Test-Path S:\)) { subst S: "$env:RUNNER_TEMP\s" }
+          powershell -NoProfile -ExecutionPolicy Bypass -File ps4\build_psych.ps1 -Release -Native S:\KSOFCC\FridayNative -OO S:\OpenOrbis\PS4Toolchain
+          exit $LASTEXITCODE
+
+      - name: Upload PKG
+        uses: actions/upload-artifact@v4
         with:
           name: PsychEngine-PS4-pkg
-          path: ps4/build/*.pkg
+          path: build/*.pkg
           if-no-files-found: error
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload ELF
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PsychEngine-PS4-elf
+          path: |
+            build/PsychEngine.elf
+            build/PsychEngine.oelf
+            build/eboot.bin
+          if-no-files-found: warn
+
+      - name: Upload shadPS4 folder
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: PsychEngine-PS4-shadps4
-          path: ps4/build/shadps4/*
-          if-no-files-found: error
+          path: build/shadps4/**
+          if-no-files-found: warn
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PsychEngine-PS4-logs
+          path: |
+            build/*.log
+            build/*_errors.txt
+            build/psych.hxml
+            ${{ runner.temp }}\s\KSOFCC\FridayNative\build\**\*.log
+            ${{ runner.temp }}\s\KSOFCC\FridayNative\build\*_errors.txt
+          if-no-files-found: ignore
 
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
-        run: gh release create "${{ github.ref_name }}" ps4/build/*.pkg ps4/build/shadps4/PsychEnginePS4.elf --title "${{ github.ref_name }}" --generate-notes
+        run: |
+          $files = @(Get-ChildItem build -Filter *.pkg | ForEach-Object { $_.FullName })
+          $files += (Resolve-Path build\PsychEngine.elf).Path
+          $files += (Resolve-Path build\PsychEngine.oelf).Path
+          $files += (Resolve-Path build\eboot.bin).Path
+          gh release create "${{ github.ref_name }}" @files --title "${{ github.ref_name }}" --generate-notes
+          exit $LASTEXITCODE
