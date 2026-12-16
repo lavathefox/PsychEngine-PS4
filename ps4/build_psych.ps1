@@ -19,6 +19,7 @@ $PsychHx   = "$Psych\ps4\psych"
 $Out       = "$Psych\build"
 $Cpp       = if ($Release) { "$Out\psych_cpp_release" } else { "$Out\psych_cpp" }
 $Stage     = "$Out\pkg_psych"
+$Shad      = "$Out\shadps4"
 $LogOut    = "$Out\build_psych.log"
 $Errors    = "$Out\build_psych_errors.txt"
 $Hxml      = "$Out\psych.hxml"
@@ -382,6 +383,11 @@ Set-Location $Stage
 Run "$Tools\create-fself.exe" @("-in=$Elf", "-out=$Stage\$Main.oelf", "--eboot", "eboot.bin", "--paid", "0x3800000000000011")
 if (-not (Test-Path -LiteralPath "$Stage\eboot.bin")) { throw "eboot.bin was not produced" }
 
+Copy-Item -LiteralPath $Elf -Destination "$Out\PsychEngine.elf" -Force
+Copy-Item -LiteralPath "$Stage\$Main.oelf" -Destination "$Out\PsychEngine.oelf" -Force
+Copy-Item -LiteralPath "$Stage\eboot.bin" -Destination "$Out\eboot.bin" -Force
+Note ("PsychEngine.elf {0:N1} MB, PsychEngine.oelf {1:N1} MB, eboot.bin {2:N1} MB in $Out" -f ((Get-Item -LiteralPath "$Out\PsychEngine.elf").Length / 1MB), ((Get-Item -LiteralPath "$Out\PsychEngine.oelf").Length / 1MB), ((Get-Item -LiteralPath "$Out\eboot.bin").Length / 1MB)) "Green"
+
 Step "[5/6] Creating param.sfo and pkg.gp4"
 $Sfo = "sce_sys\param.sfo"
 $Pkg = "$Tools\PkgTool.Core.exe"
@@ -396,6 +402,15 @@ Run $Pkg @("sfo_setentry", $Sfo, "SYSTEM_VER", "--type", "Integer", "--maxsize",
 Run $Pkg @("sfo_setentry", $Sfo, "TITLE", "--type", "Utf8", "--maxsize", "128", "--value", $Title)
 Run $Pkg @("sfo_setentry", $Sfo, "TITLE_ID", "--type", "Utf8", "--maxsize", "12", "--value", $TitleId)
 Run $Pkg @("sfo_setentry", $Sfo, "VERSION", "--type", "Utf8", "--maxsize", "8", "--value", $Version)
+
+if (Test-Path -LiteralPath $Shad) { Remove-Item -Recurse -Force -LiteralPath $Shad }
+New-Item -ItemType Directory -Force -Path $Shad | Out-Null
+Copy-Item -LiteralPath "$Stage\eboot.bin" -Destination "$Shad\eboot.bin"
+Copy-Item -LiteralPath "$Stage\$Main.oelf" -Destination "$Shad\PsychEngine.elf"
+Copy-Item -Recurse "$Stage\sce_sys" "$Shad\sce_sys"
+Copy-Item -Recurse "$Stage\sce_module" "$Shad\sce_module"
+if (Test-Path -LiteralPath "$Stage\shaders") { Copy-Item -Recurse "$Stage\shaders" "$Shad\shaders" }
+Note "shadPS4 folder: $Shad"
 
 $files = @("eboot.bin", "sce_sys/param.sfo")
 if (Test-Path "sce_sys\icon0.png") { $files += "sce_sys/icon0.png" }
@@ -435,5 +450,6 @@ Move-Item -Force $pkgFile.FullName "$Out\$($pkgFile.Name)"
 Set-Location $Psych
 Write-Host ""
 Write-Host "OK: $Out\$($pkgFile.Name)" -ForegroundColor Green
+Write-Host "OK: $Out\PsychEngine.elf, $Out\PsychEngine.oelf, $Out\eboot.bin, $Shad" -ForegroundColor Green
 Write-Host "Assets and mods are read from /data/PsychNative on the PS4." -ForegroundColor Green
 Write-Host "Log: $LogOut"
