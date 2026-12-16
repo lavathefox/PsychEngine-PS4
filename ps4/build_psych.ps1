@@ -345,6 +345,11 @@ PatchFile "$flixelPath\flixel\util\FlxSave.hx" "FlxSave class resolver" `
     "resolveClass: Type.resolveClass" `
     "resolveClass: Type.resolveClass"
 
+PatchFile "$Hxcpp\src\hx\libs\std\Sys.cpp" "Sys.cpp optional xlocale.h" `
+    "#include <xlocale\.h>" `
+    "#if __has_include(<xlocale.h>){NL}         #include <xlocale.h>{NL}         #endif" `
+    "__has_include(<xlocale.h>)"
+
 Step "[2/6] Writing psych.hxml"
 $limeVersion = (Get-Content -LiteralPath "$Lime\haxelib.json" -Raw | ConvertFrom-Json).version
 $openflVersion = (Get-Content -LiteralPath "$OpenFL\haxelib.json" -Raw | ConvertFrom-Json).version
