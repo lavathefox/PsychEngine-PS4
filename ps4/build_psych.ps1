@@ -97,7 +97,7 @@ function Slash([string]$path) { return ($path -replace '\\', '/') }
 
 $Defined = @("cpp", "native", "sys", "orbis", "console", "static_link", "openfl", "lime", "lime-openal", "lime-cffi", "lime-opengl", "HXCPP_M64", "toolchain")
 
-function Test-Condition([string]$expression) {
+function Test-Condition([string]$expression, $set = $Defined) {
     foreach ($alternative in ($expression -split '\|\|')) {
         $all = $true
         foreach ($part in ($alternative -split '&&')) {
@@ -105,7 +105,7 @@ function Test-Condition([string]$expression) {
             if (-not $term) { continue }
             $negate = $term.StartsWith("!")
             $name = $term.TrimStart("!").Trim()
-            $value = $Defined -contains $name
+            $value = $set -contains $name
             if ($negate) { $value = -not $value }
             if (-not $value) { $all = $false; break }
         }
@@ -117,6 +117,42 @@ function Test-Condition([string]$expression) {
 function Test-Attributes([string]$attributes) {
     if ($attributes -match '\bif\s*=\s*"([^"]*)"' -and -not (Test-Condition $Matches[1])) { return $false }
     if ($attributes -match '\bunless\s*=\s*"([^"]*)"' -and (Test-Condition $Matches[1])) { return $false }
+    return $true
+}
+
+function Test-EmptyModule([string]$path, $defines) {
+    $stack = New-Object System.Collections.Generic.List[object]
+    $active = $true
+    foreach ($raw in [System.IO.File]::ReadAllLines($path)) {
+        $line = $raw.Trim()
+        if ($line -match '^#if\s+(.+?)\s*(//.*)?$') {
+            $expr = $Matches[1]
+            $parent = $active
+            $taken = $parent -and (Test-Condition $expr $defines)
+            $stack.Add(@{ Parent = $parent; Taken = $taken })
+            $active = $taken
+        }
+        elseif ($stack.Count -gt 0 -and $line -match '^#elseif\s+(.+?)\s*(//.*)?$') {
+            $expr = $Matches[1]
+            $top = $stack[$stack.Count - 1]
+            $take = $top.Parent -and -not $top.Taken -and (Test-Condition $expr $defines)
+            if ($take) { $top.Taken = $true }
+            $active = $take
+        }
+        elseif ($stack.Count -gt 0 -and $line -match '^#else\b') {
+            $top = $stack[$stack.Count - 1]
+            $active = $top.Parent -and -not $top.Taken
+            $top.Taken = $true
+        }
+        elseif ($stack.Count -gt 0 -and $line -match '^#end\b') {
+            $top = $stack[$stack.Count - 1]
+            $stack.RemoveAt($stack.Count - 1)
+            $active = $top.Parent
+        }
+        elseif ($active -and $line -match '^(@:\w+(\([^)]*\))?\s*)*((private|extern|final|abstract|inline)\s+)*(class|interface|enum|typedef|abstract)\s+\w+') {
+            return $false
+        }
+    }
     return $true
 }
 
@@ -318,9 +354,26 @@ $lines += @(
     "-dce no",
     "--macro allowPackage('flash')"
 )
+$SourceDefines = @($FlagsOn) + @("cpp", "native", "sys", "desktop", "orbis", "ps4", "openfl", "lime", "flixel", "static_link", "console", "lime-opengl", "lime-openal", "lime-cffi", "psych_native", "hscriptPos") + @($resolved.Keys)
+if ($Release) { $SourceDefines += "psych_native_release" }
+if (-not $NoGnm) { $SourceDefines += "orbis_gnm" }
+$sourceRoot = (Resolve-Path -LiteralPath "$Psych\source").Path
 foreach ($dir in (Get-ChildItem -LiteralPath "$Psych\source" -Directory | ForEach-Object { $_.Name })) {
     if ($dir -eq "flxanimate") { continue }
-    $lines += "--macro include('$dir', true)"
+    $ignored = @()
+    foreach ($file in (Get-ChildItem -LiteralPath "$sourceRoot\$dir" -Recurse -File -Filter "*.hx")) {
+        if ($file.Name -eq "import.hx") { continue }
+        if (Test-EmptyModule $file.FullName $SourceDefines) {
+            $module = ($file.FullName.Substring($sourceRoot.Length + 1) -replace '\.hx$', '') -replace '[\\/]', '.'
+            $ignored += "'$module'"
+        }
+    }
+    if ($ignored.Count -gt 0) {
+        $lines += "--macro include('$dir', true, [" + ($ignored -join ", ") + "])"
+        Note ("{0}: {1} modules empty without their defines, ignored by include" -f $dir, $ignored.Count)
+    } else {
+        $lines += "--macro include('$dir', true)"
+    }
 }
 $lines += @(
     "--macro include('flxanimate', true, ['flxanimate.format.JsonParser'])",
