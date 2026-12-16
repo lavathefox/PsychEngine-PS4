@@ -112,7 +112,10 @@ jobs:
           $crash = 'S:\KSOFCC\FridayNative\tests\lime\CrashLog.hx'
           $text = [IO.File]::ReadAllText($crash)
           if (-not $text.Contains('sa.sa_flags = SA_SIGINFO;')) { throw 'sa_flags line not found in CrashLog.hx' }
-          [IO.File]::WriteAllText($crash, $text.Replace('sa.sa_flags = SA_SIGINFO;', 'sa.sa_flags = 0x40;'))
+          if (-not $text.Contains('atexit(FunkinAtExit);')) { throw 'atexit line not found in CrashLog.hx' }
+          $probe = 'size_t sizes[6] = { 0x158, 0x10, 0x28, 0x28, 0x28, 0x178 }; for (int i = 0; i < 6; i++) FunkinReg("malloc", (unsigned long)malloc(sizes[i]));'
+          $text = $text.Replace('sa.sa_flags = SA_SIGINFO;', 'sa.sa_flags = 0x40;').Replace('atexit(FunkinAtExit);', "atexit(FunkinAtExit); $probe")
+          [IO.File]::WriteAllText($crash, $text)
 
       - name: Install Haxe libraries
         run: |
