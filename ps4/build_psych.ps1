@@ -157,6 +157,42 @@ function Test-EmptyModule([string]$path, $defines) {
     return $true
 }
 
+function Test-LuaDependent([string]$path, $defines) {
+    $stack = New-Object System.Collections.Generic.List[object]
+    $active = $true
+    foreach ($raw in [System.IO.File]::ReadAllLines($path)) {
+        $line = $raw.Trim()
+        if ($line -match '^#if\s+(.+?)\s*(//.*)?$') {
+            $expr = $Matches[1]
+            $parent = $active
+            $taken = $parent -and (Test-Condition $expr $defines)
+            $stack.Add(@{ Parent = $parent; Taken = $taken })
+            $active = $taken
+        }
+        elseif ($stack.Count -gt 0 -and $line -match '^#elseif\s+(.+?)\s*(//.*)?$') {
+            $expr = $Matches[1]
+            $top = $stack[$stack.Count - 1]
+            $take = $top.Parent -and -not $top.Taken -and (Test-Condition $expr $defines)
+            if ($take) { $top.Taken = $true }
+            $active = $take
+        }
+        elseif ($stack.Count -gt 0 -and $line -match '^#else\b') {
+            $top = $stack[$stack.Count - 1]
+            $active = $top.Parent -and -not $top.Taken
+            $top.Taken = $true
+        }
+        elseif ($stack.Count -gt 0 -and $line -match '^#end\b') {
+            $top = $stack[$stack.Count - 1]
+            $stack.RemoveAt($stack.Count - 1)
+            $active = $top.Parent
+        }
+        elseif ($active -and $line -match '\b(FunkinLua|Lua_helper)\b') {
+            return $true
+        }
+    }
+    return $false
+}
+
 function IncludeFlags([string]$library) {
     $include = Join-Path $library "include.xml"
     if (-not (Test-Path -LiteralPath $include)) { return @() }
@@ -369,13 +405,13 @@ foreach ($dir in (Get-ChildItem -LiteralPath "$Psych\source" -Directory | ForEac
         $packageMatch = [regex]::Match([System.IO.File]::ReadAllText($file.FullName), '(?m)^\s*package\s*([\w\.]*)\s*;')
         $declaredPackage = if ($packageMatch.Success) { $packageMatch.Groups[1].Value } else { "" }
         $module = ($relative -replace '\.hx$', '') -replace '[\\/]', '.'
-        if (($ExcludeModules -contains $module) -or ($declaredPackage -ne $expectedPackage) -or (Test-EmptyModule $file.FullName $SourceDefines)) {
+        if (($ExcludeModules -contains $module) -or ($declaredPackage -ne $expectedPackage) -or (Test-EmptyModule $file.FullName $SourceDefines) -or (-not $Lua -and (Test-LuaDependent $file.FullName $SourceDefines))) {
             $ignored += "'$module'"
         }
     }
     if ($ignored.Count -gt 0) {
         $lines += "--macro include('$dir', true, [" + ($ignored -join ", ") + "])"
-        Note ("{0}: {1} modules empty or with a mismatched package, ignored by include" -f $dir, $ignored.Count)
+        Note ("{0}: {1} modules empty, lua-dependent or with a mismatched package, ignored by include" -f $dir, $ignored.Count)
     } else {
         $lines += "--macro include('$dir', true)"
     }
