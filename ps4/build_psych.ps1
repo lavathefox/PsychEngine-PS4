@@ -363,14 +363,18 @@ foreach ($dir in (Get-ChildItem -LiteralPath "$Psych\source" -Directory | ForEac
     $ignored = @()
     foreach ($file in (Get-ChildItem -LiteralPath "$sourceRoot\$dir" -Recurse -File -Filter "*.hx")) {
         if ($file.Name -eq "import.hx") { continue }
-        if (Test-EmptyModule $file.FullName $SourceDefines) {
-            $module = ($file.FullName.Substring($sourceRoot.Length + 1) -replace '\.hx$', '') -replace '[\\/]', '.'
+        $relative = $file.FullName.Substring($sourceRoot.Length + 1)
+        $expectedPackage = ([System.IO.Path]::GetDirectoryName($relative)) -replace '[\\/]', '.'
+        $packageMatch = [regex]::Match([System.IO.File]::ReadAllText($file.FullName), '(?m)^\s*package\s*([\w\.]*)\s*;')
+        $declaredPackage = if ($packageMatch.Success) { $packageMatch.Groups[1].Value } else { "" }
+        if (($declaredPackage -ne $expectedPackage) -or (Test-EmptyModule $file.FullName $SourceDefines)) {
+            $module = ($relative -replace '\.hx$', '') -replace '[\\/]', '.'
             $ignored += "'$module'"
         }
     }
     if ($ignored.Count -gt 0) {
         $lines += "--macro include('$dir', true, [" + ($ignored -join ", ") + "])"
-        Note ("{0}: {1} modules empty without their defines, ignored by include" -f $dir, $ignored.Count)
+        Note ("{0}: {1} modules empty or with a mismatched package, ignored by include" -f $dir, $ignored.Count)
     } else {
         $lines += "--macro include('$dir', true)"
     }
