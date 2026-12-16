@@ -106,6 +106,21 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File S:\KSOFCC\FridayNative\scripts\setup\apply_overlay.ps1
           exit $LASTEXITCODE
 
+      - name: Patch crash handler and linker script
+        run: |
+          if (-not (Test-Path S:\)) { subst S: "$env:RUNNER_TEMP\s" }
+
+          $crash = 'S:\KSOFCC\FridayNative\tests\lime\CrashLog.hx'
+          $text = [IO.File]::ReadAllText($crash)
+          if (-not $text.Contains('sa.sa_flags = SA_SIGINFO;')) { throw 'sa_flags line not found in CrashLog.hx' }
+          [IO.File]::WriteAllText($crash, $text.Replace('sa.sa_flags = SA_SIGINFO;', 'sa.sa_flags = 0x40;'))
+
+          $ld = 'S:\OpenOrbis\PS4Toolchain\link.x'
+          $script = [IO.File]::ReadAllText($ld)
+          $pattern = '\*\(\.init_array\);'
+          if ($script -notmatch $pattern) { throw 'init_array rule not found in link.x' }
+          [IO.File]::WriteAllText($ld, ($script -replace $pattern, 'KEEP(*(SORT_BY_INIT_PRIORITY(.init_array.*))); KEEP(*(.init_array));'))
+
       - name: Install Haxe libraries
         run: |
           haxelib install lime 8.1.2 --quiet --always
