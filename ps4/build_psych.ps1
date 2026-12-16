@@ -319,10 +319,11 @@ $lines += @(
     "--macro allowPackage('flash')"
 )
 foreach ($dir in (Get-ChildItem -LiteralPath "$Psych\source" -Directory | ForEach-Object { $_.Name })) {
+    if ($dir -eq "flxanimate") { continue }
     $lines += "--macro include('$dir', true)"
 }
 $lines += @(
-    "--macro include('flxanimate')",
+    "--macro include('flxanimate', true, ['flxanimate.format.JsonParser'])",
     "--macro include('openfl')",
     "--macro include('lime', true, ['lime.tools.*', 'lime._internal.*'])",
     "--macro include('flixel', true, ['flixel.addons.editors.spine.*', 'flixel.addons.nape.*', 'flixel.system.macros.*', 'flixel.addons.tile.FlxRayCastTilemap'])",
