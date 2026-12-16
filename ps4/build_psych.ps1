@@ -35,7 +35,7 @@ $Libraries = @("flixel", "flixel-addons", "tjson", "hscript-iris", "flxanimate")
 if (Test-Path -LiteralPath "$Psych\assets\base_game") { $Libraries += @("funkin.vis", "grig.audio") }
 if ($Lua) { $Libraries += "linc_luajit" }
 $NotFromRepo = @("lime", "openfl", "hxcpp", "hxcpp-debug-server", "hxvlc", "hxdiscord_rpc", "haxeui-core", "haxeui-flixel", "newgrounds")
-$ExcludeModules = @("states.stages.Template")
+$ExcludeModules = @("states.stages.Template", "unused.NoteSplashDebugState")
 
 $FlagsOn = @("MODS_ALLOWED", "HSCRIPT_ALLOWED", "ACHIEVEMENTS_ALLOWED", "TRANSLATIONS_ALLOWED", "SHOW_LOADING_SCREEN", "PSYCH_WATERMARKS")
 if (Test-Path -LiteralPath "$Psych\assets\base_game") { $FlagsOn += "BASE_GAME_FILES" }
@@ -332,6 +332,18 @@ if ($braceRegex.IsMatch($bitmapDataText)) {
 } else {
     Note "BitmapData.dispose closing brace : already present"
 }
+
+$flixelPath = $resolved["flixel"].Path
+
+PatchFile "$flixelPath\flixel\FlxGame.hx" "FlxGame.getTimer returns Int" `
+    "return Lib\.getTimer\(\);" `
+    "return Std.int(Lib.getTimer());" `
+    "return Std.int(Lib.getTimer());"
+
+PatchFile "$flixelPath\flixel\util\FlxSave.hx" "FlxSave class resolver" `
+    "resolveClass: SharedObject\.__resolveClass" `
+    "resolveClass: Type.resolveClass" `
+    "resolveClass: Type.resolveClass"
 
 Step "[2/6] Writing psych.hxml"
 $limeVersion = (Get-Content -LiteralPath "$Lime\haxelib.json" -Raw | ConvertFrom-Json).version
