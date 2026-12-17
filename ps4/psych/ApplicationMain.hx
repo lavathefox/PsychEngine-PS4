@@ -6,8 +6,57 @@ import sys.FileSystem;
 @:access(lime.system.System)
 @:access(openfl.display.Stage)
 @:access(openfl.events.UncaughtErrorEvents)
-@:buildXml("<target id=\"haxe\"><lib name=\"${LIME_A}\" /></target>")
-@:cppFileCode('#include <unistd.h>\n#include <errno.h>\nextern "C" int lime_register_prims();\n#include <lime/_internal/backend/native/NativeCFFI.h>')
+@:buildXml("<target id=\"haxe\"><lib name=\"${LIME_A}\" /></target><linker id=\"exe\"><flag value=\"--wrap=fopen\"/><flag value=\"--wrap=open\"/><flag value=\"--wrap=stat\"/><flag value=\"--wrap=lstat\"/><flag value=\"--wrap=opendir\"/><flag value=\"--wrap=mkdir\"/><flag value=\"--wrap=rmdir\"/><flag value=\"--wrap=unlink\"/><flag value=\"--wrap=remove\"/><flag value=\"--wrap=rename\"/><flag value=\"--wrap=access\"/></linker>")
+@:cppFileCode('#include <unistd.h>
+#include <errno.h>
+#include <stdio.h>
+#include <string.h>
+#include <stdarg.h>
+#include <fcntl.h>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <lime/_internal/backend/native/NativeCFFI.h>
+extern "C" int lime_register_prims();
+extern "C" {
+FILE* __real_fopen(const char*, const char*);
+int __real_open(const char*, int, ...);
+int __real_stat(const char*, struct stat*);
+int __real_lstat(const char*, struct stat*);
+DIR* __real_opendir(const char*);
+int __real_mkdir(const char*, mode_t);
+int __real_rmdir(const char*);
+int __real_unlink(const char*);
+int __real_remove(const char*);
+int __real_rename(const char*, const char*);
+int __real_access(const char*, int);
+}
+static const char* PsychPath(const char* p, char* b)
+{
+    if (!p || !p[0] || p[0] == 47) return p;
+    while (strncmp(p, "./", 2) == 0) p += 2;
+    if (!p[0] || strcmp(p, ".") == 0) return "/data/PsychNative";
+    snprintf(b, 1024, "/data/PsychNative/%s", p);
+    return b;
+}
+extern "C" {
+FILE* __wrap_fopen(const char* p, const char* m) { char b[1024]; return __real_fopen(PsychPath(p, b), m); }
+int __wrap_open(const char* p, int f, ...)
+{
+    char b[1024];
+    int m = 0;
+    if (f & O_CREAT) { va_list a; va_start(a, f); m = va_arg(a, int); va_end(a); }
+    return __real_open(PsychPath(p, b), f, m);
+}
+int __wrap_stat(const char* p, struct stat* s) { char b[1024]; return __real_stat(PsychPath(p, b), s); }
+int __wrap_lstat(const char* p, struct stat* s) { char b[1024]; return __real_lstat(PsychPath(p, b), s); }
+DIR* __wrap_opendir(const char* p) { char b[1024]; return __real_opendir(PsychPath(p, b)); }
+int __wrap_mkdir(const char* p, mode_t m) { char b[1024]; return __real_mkdir(PsychPath(p, b), m); }
+int __wrap_rmdir(const char* p) { char b[1024]; return __real_rmdir(PsychPath(p, b)); }
+int __wrap_unlink(const char* p) { char b[1024]; return __real_unlink(PsychPath(p, b)); }
+int __wrap_remove(const char* p) { char b[1024]; return __real_remove(PsychPath(p, b)); }
+int __wrap_rename(const char* o, const char* n) { char a[1024]; char b[1024]; return __real_rename(PsychPath(o, a), PsychPath(n, b)); }
+int __wrap_access(const char* p, int m) { char b[1024]; return __real_access(PsychPath(p, b), m); }
+}')
 class ApplicationMain
 {
 	public static inline var DATA_ROOT:String = "/data/PsychNative/";
