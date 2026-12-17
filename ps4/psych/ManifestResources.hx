@@ -31,7 +31,7 @@ class ManifestResources
 	static final FONT_EXTENSIONS:Array<String> = ["ttf", "otf"];
 
 	static final FALLBACK_FONT_NAMES:Array<String> = [
-		"Courier New", "Courier", "Menlo", "Monaco", "Arial", "Helvetica", "Times New Roman", "_sans", "_serif", "_typewriter"
+		"Courier New", "Courier", "Menlo", "Monaco", "Arial", "Helvetica", "Times New Roman", "_sans", "_serif", "_typewriter", "Nokia Cellphone FC Small"
 	];
 
 	static var fileCount:Int = 0;
