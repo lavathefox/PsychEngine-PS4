@@ -188,6 +188,8 @@ jobs:
       - name: Build shader cache
         run: |
           if (-not (Test-Path S:\)) { subst S: "$env:RUNNER_TEMP\s" }
+          C:\msys64\usr\bin\bash.exe -lc "pacman -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-llvm mingw-w64-ucrt-x86_64-llvm-tools mingw-w64-ucrt-x86_64-clang"
+          foreach ($tool in 'clang','llc','opt','llvm-link','llvm-objcopy') { if (-not (Test-Path "C:\msys64\ucrt64\bin\$tool.exe")) { throw "$tool not found" } }
           $misses = Join-Path $env:GITHUB_WORKSPACE 'ps4\shader_misses.txt'
           if (-not (Test-Path -LiteralPath $misses)) { $misses = '' }
           powershell -NoProfile -ExecutionPolicy Bypass -File S:\KSOFCC\FridayNative\scripts\build_shader_cache.ps1 -Misses "$misses"
