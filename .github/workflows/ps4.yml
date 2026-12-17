@@ -185,6 +185,15 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File S:\KSOFCC\FridayNative\scripts\build_lime_native.ps1 -Gnm
           exit $LASTEXITCODE
 
+      - name: Build shader cache
+        run: |
+          if (-not (Test-Path S:\)) { subst S: "$env:RUNNER_TEMP\s" }
+          $misses = Join-Path $env:GITHUB_WORKSPACE 'ps4\shader_misses.txt'
+          if (-not (Test-Path -LiteralPath $misses)) { $misses = '' }
+          powershell -NoProfile -ExecutionPolicy Bypass -File S:\KSOFCC\FridayNative\scripts\build_shader_cache.ps1 -Misses "$misses"
+          if (-not (Test-Path -LiteralPath 'S:\KSOFCC\FridayNative\build\shaders\cache.bin')) { throw 'shader cache was not built' }
+          exit 0
+
       - name: Build Psych Engine PS4
         run: |
           if (-not (Test-Path S:\)) { subst S: "$env:RUNNER_TEMP\s" }
