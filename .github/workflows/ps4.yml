@@ -106,6 +106,15 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File S:\KSOFCC\FridayNative\scripts\setup\apply_overlay.ps1
           exit $LASTEXITCODE
 
+      - name: Apply GNM shader fix
+        run: |
+          if (-not (Test-Path S:\)) { subst S: "$env:RUNNER_TEMP\s" }
+          powershell -NoProfile -ExecutionPolicy Bypass -File ps4\apply_gnm_fix.ps1 -Native S:\KSOFCC\FridayNative
+          if ($LASTEXITCODE -ne 0) { throw 'GNM shader fix failed' }
+          $driver = 'S:\KSOFCC\FridayNative\third_party\graphics\PS4GL_GNM\src\ps4gl.cpp'
+          if (-not (Select-String -LiteralPath $driver -SimpleMatch 'OrbShdr", 7 );' -Quiet)) { throw 'GNM shader fix was not applied' }
+          exit 0
+
       - name: Patch crash handler and linker script
         run: |
           if (-not (Test-Path S:\)) { subst S: "$env:RUNNER_TEMP\s" }
