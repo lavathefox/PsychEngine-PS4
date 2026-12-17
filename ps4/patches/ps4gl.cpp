@@ -629,9 +629,9 @@ static void Uc( uint32_t reg, uint32_t v ) { SetRegs( 0x79, 0xC000, reg, &v, 1 )
 static void FlushCaches()
 {
 	*s_cmd++ = Pkt3( 0x46, 1 ); *s_cmd++ = 0x16;			// EVENT_WRITE: CACHE_FLUSH_AND_INV_EVENT
-	*s_cmd++ = Pkt3( 0x43, 4 );								// SURFACE_SYNC
-	*s_cmd++ = ( 1u << 25 ) | ( 1u << 26 ) | ( 1u << 23 ) | ( 1u << 22 ) | ( 1u << 6 );	// CB, DB, TC, TCL1
-	*s_cmd++ = 0xFFFFFFFFu; *s_cmd++ = 0; *s_cmd++ = 10;
+	*s_cmd++ = Pkt3( 0x58, 6 );
+	*s_cmd++ = ( 1u << 25 ) | ( 1u << 26 ) | ( 1u << 23 ) | ( 1u << 22 ) | ( 1u << 6 );
+	*s_cmd++ = 0xFFFFFFFFu; *s_cmd++ = 0; *s_cmd++ = 0; *s_cmd++ = 0; *s_cmd++ = 10;
 }
 
 static bool CmdRoom( size_t dwords )
